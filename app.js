@@ -1256,3 +1256,44 @@ loadSavedTracksFromDb().then((saved) => {
   renderAll();
 });
 
+
+(function initMobileTabs() {
+  const mobileQuery = window.matchMedia("(max-width: 768px)");
+  const buttons = Array.from(document.querySelectorAll("[data-mobile-tab]"));
+  if (!buttons.length) return;
+
+  const sections = Array.from(document.querySelectorAll("main > section, main > div, section, .panel, .card"));
+  sections.forEach((el) => {
+    if (el.dataset.section || el.closest(".mobile-nav") || el.closest("[class*='dock']") || el.closest("[class*='player']")) return;
+    const text = (el.textContent || "").toLowerCase();
+    if (el.querySelector('input[type="search"], input[placeholder*="Filter"], input[placeholder*="Search"]')) {
+      el.dataset.section = "search";
+    } else if (text.includes("library") || text.includes("playlists")) {
+      el.dataset.section = "library";
+    } else if (text.includes("atmosphere") || text.includes("liked")) {
+      el.dataset.section = "home";
+    }
+  });
+
+  function applyMobileView(tabName) {
+    const activeTab = tabName || "home";
+    document.body.classList.remove("mobile-view-home", "mobile-view-search", "mobile-view-library");
+    if (mobileQuery.matches) {
+      document.body.classList.add("mobile-view-" + activeTab);
+    }
+    buttons.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.mobileTab === activeTab);
+    });
+  }
+
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab));
+  });
+
+  mobileQuery.addEventListener("change", () => {
+    const current = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
+    applyMobileView(current);
+  });
+
+  applyMobileView("home");
+})();
