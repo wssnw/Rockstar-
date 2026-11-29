@@ -1229,188 +1229,210 @@ loadSavedTracksFromDb().then((saved) => {
   syncNowLike();
   renderAll();
 });
-/* === PLAY BUTTON, COMPLETION PLAYS + MINUTES & SEPARATE STATS === */
+
+/* === CLEAN MOBILE TABS, COMPLETION STATS & LIBRARY EXPORT/IMPORT === */
 (function () {
-  const STORAGE_STATS_KEY = "pulseglass_completion_stats_v1";
-
-  function loadStats() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_STATS_KEY) || "{}");
-    } catch {
-      return {};
+  const STATS_KEY = "pulseglass_completion_stats_v1";
+  let stats = { totalPlays: 0, totalMinutes: 0, tracks: {} };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STATS_KEY) || "null");
+    if (parsed && typeof parsed === "object") {
+      stats = Object.assign({ totalPlays: 0, totalMinutes: 0, tracks: {} }, parsed);
     }
+  } catch {}
+
+  function saveStats() {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {}
   }
 
-  function saveStats(stats) {
-    try {
-      localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
-    } catch {}
+  function fmtMin(m) {
+    return `${(Math.round(m * 10) / 10).toFixed(1)} min`;
   }
 
-  const stats = loadStats();
-  if (!stats.tracks) stats.tracks = {};
-  if (typeof stats.totalPlays !== "number") stats.totalPlays = 0;
-  if (typeof stats.totalMinutes !== "number") stats.totalMinutes = 0;
-
-  let activeTrackKey = null;
-  let listenedSeconds = 0;
-  let lastTickTime = null;
-  let countedThisRun = false;
-
-  function getTrackKey(audioEl) {
-    const src = audioEl?.currentSrc || audioEl?.src || "";
-    const titleEl = document.querySelector(".now-title, .player-title, #nowTitle, [data-now-title]");
-    const title = (titleEl?.textContent || "").trim();
-    return title || src || "current-track";
-  }
-
-  function formatMinutes(mins) {
-    return `${(Math.round(mins * 10) / 10).toFixed(1)} min`;
-  }
-
-  function renderSeparateStatsBanner() {
-    const targetParent =
-      document.querySelector(".library-top") ||
-      document.querySelector(".view-header") ||
-      document.querySelector("main");
-    if (!targetParent) return;
-
-    let banner = document.getElementById("pulseStatsBanner");
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.id = "pulseStatsBanner";
-      banner.className = "stats-summary-strip";
-      targetParent.insertAdjacentElement("afterend", banner);
+  function renderStats() {
+    const anchor = document.querySelector(".library-top") || document.querySelector(".view-header") || document.querySelector("main");
+    if (!anchor) return;
+    let bar = document.getElementById("pulseStatsBanner");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "pulseStatsBanner";
+      bar.className = "stats-summary-strip";
+      anchor.insertAdjacentElement("afterend", bar);
     }
-    banner.innerHTML = `<strong>Stats</strong><span>Plays: <strong id="pulseTotalPlays">${stats.totalPlays}</strong></span><span>Time Listened: <strong id="pulseTotalMinutes">${formatMinutes(stats.totalMinutes)}</strong></span>`;
+    bar.innerHTML = `<strong>Stats</strong><span>Plays: <b>${stats.totalPlays}</b></span><span>Time Listened: <b>${fmtMin(stats.totalMinutes)}</b></span>`;
   }
 
-  function recordCompletedTrack(audioEl) {
-    if (countedThisRun) return;
-    const duration = Number.isFinite(audioEl?.duration) && audioEl.duration > 0 ? audioEl.duration : listenedSeconds;
-    if (duration <= 0) return;
+  function renderSyncButtons() {
+    const statsBar = document.getElementById("pulseStatsBanner");
+    if (!statsBar || document.getElementById("pulseSyncToolbar")) return;
+    const wrap = document.createElement("div");
+    wrap.id = "pulseSyncToolbar";
+    wrap.className = "sync-toolbar";
 
-    const ratio = listenedSeconds / duration;
-    const nearEnd = (duration - (audioEl?.currentTime || duration)) <= 1.5;
-    if (ratio >= 0.8 || nearEnd) {
-      countedThisRun = true;
-      const key = activeTrackKey || getTrackKey(audioEl);
-      const prev = stats.tracks[key] || { plays: 0, minutes: 0 };
-      const addedMinutes = duration / 60;
-      prev.plays += 1;
-      prev.minutes += addedMinutes;
-      stats.tracks[key] = prev;
-      stats.totalPlays += 1;
-      stats.totalMinutes += addedMinutes;
-      saveStats(stats);
-      renderSeparateStatsBanner();
+    const exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "sync-btn";
+    exportBtn.textContent = "Export Library (PC -> Phone)";
+    exportBtn.addEventListener("click", () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        stats,
+        localStorageDump: Object.keys(localStorage).reduce((acc, k) => {
+          acc[k] = localStorage.getItem(k);
+          return acc;
+        }, {})
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "pulseglass-library-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const importBtn = document.createElement("button");
+    importBtn.type = "button";
+    importBtn.className = "sync-btn";
+    importBtn.textContent = "Import Library JSON";
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = ".json,application/json";
+    fileInput.style.display = "none";
+
+    importBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (data.localStorageDump && typeof data.localStorageDump === "object") {
+          Object.entries(data.localStorageDump).forEach(([k, v]) => {
+            if (typeof v === "string") localStorage.setItem(k, v);
+          });
+        }
+        if (data.stats && typeof data.stats === "object") {
+          stats = Object.assign({ totalPlays: 0, totalMinutes: 0, tracks: {} }, data.stats);
+          saveStats();
+        }
+        location.reload();
+      } catch {}
+    });
+
+    wrap.appendChild(exportBtn);
+    wrap.appendChild(importBtn);
+    wrap.appendChild(fileInput);
+    statsBar.insertAdjacentElement("afterend", wrap);
+  }
+
+  function setupMobileTabs() {
+    if (window.innerWidth > 860 || document.getElementById("pulseMobileTabs")) return;
+    const header = document.querySelector("header") || document.querySelector(".brand-row") || document.body.firstElementChild;
+    if (!header) return;
+
+    const tabs = document.createElement("div");
+    tabs.id = "pulseMobileTabs";
+    tabs.className = "mobile-tabs-bar";
+
+    const sections = [
+      { id: "library", label: "Library" },
+      { id: "playlists", label: "Playlists & Vibe" },
+      { id: "stats", label: "Stats & Sync" }
+    ];
+
+    const playlistBox = document.querySelector(".playlists-box, .atmosphere-box, .panel-card");
+    const statsBar = document.getElementById("pulseStatsBanner");
+    const syncBar = document.getElementById("pulseSyncToolbar");
+
+    function applyTab(tabId) {
+      tabs.querySelectorAll(".mobile-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+      if (playlistBox) playlistBox.classList.toggle("mobile-section-hidden", tabId !== "playlists");
+      const showStats = tabId === "stats";
+      if (statsBar) statsBar.classList.toggle("mobile-section-hidden", !showStats);
+      if (syncBar) syncBar.classList.toggle("mobile-section-hidden", !showStats);
     }
-  }
 
-  function attachRowPlayButtons() {
-    const rows = document.querySelectorAll(".song-row, .track-row, tr[data-song-id], .library-item");
-    rows.forEach((row, idx) => {
-      const firstCell = row.querySelector(".song-index, .track-index, td:first-child, .row-num") || row.firstElementChild;
-      if (!firstCell) return;
-      if (firstCell.querySelector(".row-play-btn")) return;
-
-      const isPlaying = row.classList.contains("is-playing") || row.classList.contains("active") || !!row.querySelector(".playing, .pause-icon");
+    sections.forEach((s, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "row-play-btn" + (isPlaying ? " is-playing" : "");
-      btn.setAttribute("aria-label", isPlaying ? `Pause track ${idx + 1}` : `Play track ${idx + 1}`);
-      btn.textContent = isPlaying ? "❚❚" : "▶";
+      btn.className = "mobile-tab-btn" + (i === 0 ? " active" : "");
+      btn.dataset.tab = s.id;
+      btn.textContent = s.label;
+      btn.addEventListener("click", () => applyTab(s.id));
+      tabs.appendChild(btn);
+    });
 
+    header.insertAdjacentElement("afterend", tabs);
+    applyTab("library");
+  }
+
+  function attachPlayButtonsOnce() {
+    document.querySelectorAll(".song-row, .track-row, tr[data-song-id], .library-item").forEach((row, idx) => {
+      const cell = row.querySelector(".song-index, .track-index, td:first-child, .row-num") || row.firstElementChild;
+      if (!cell || cell.querySelector(".row-play-btn")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "row-play-btn";
+      btn.textContent = "▶";
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const audioEl = document.querySelector("audio");
-        if (btn.classList.contains("is-playing") && audioEl && !audioEl.paused) {
-          audioEl.pause();
-        } else {
-          const clickTarget = row.querySelector(".song-title, .track-title, button") || row;
-          clickTarget.click();
-          if (audioEl && audioEl.paused) {
-            audioEl.play().catch(() => {});
-          }
-        }
-        syncPlayButtons();
+        const target = row.querySelector(".song-title, .track-title, button") || row;
+        target.click();
       });
-
-      firstCell.innerHTML = "";
-      firstCell.appendChild(btn);
+      cell.innerHTML = "";
+      cell.appendChild(btn);
     });
   }
 
-  function syncPlayButtons() {
-    const audioEl = document.querySelector("audio");
-    const audioPlaying = !!(audioEl && !audioEl.paused && !audioEl.ended);
-    const rows = document.querySelectorAll(".song-row, .track-row, tr[data-song-id], .library-item");
+  let listenedSec = 0;
+  let lastTs = null;
+  let doneThisRun = false;
 
-    rows.forEach((row) => {
-      const btn = row.querySelector(".row-play-btn");
-      if (!btn) return;
-      const rowActive = row.classList.contains("is-playing") || row.classList.contains("active") || !!row.querySelector(".playing");
-      const showPause = audioPlaying && rowActive;
-      btn.classList.toggle("is-playing", showPause);
-      btn.textContent = showPause ? "❚❚" : "▶";
+  function hookAudioOnce() {
+    const audio = document.querySelector("audio");
+    if (!audio || audio.dataset.pulseCleanHook) return;
+    audio.dataset.pulseCleanHook = "1";
+
+    audio.addEventListener("play", () => {
+      lastTs = performance.now();
     });
-  }
-
-  function hookAudio() {
-    const audioEl = document.querySelector("audio");
-    if (!audioEl || audioEl.dataset.pulseHooked) return;
-    audioEl.dataset.pulseHooked = "1";
-
-    audioEl.addEventListener("play", () => {
-      const nextKey = getTrackKey(audioEl);
-      if (nextKey !== activeTrackKey) {
-        activeTrackKey = nextKey;
-        listenedSeconds = 0;
-        countedThisRun = false;
-      }
-      lastTickTime = performance.now();
-      syncPlayButtons();
-    });
-
-    audioEl.addEventListener("timeupdate", () => {
+    audio.addEventListener("timeupdate", () => {
       const now = performance.now();
-      if (!audioEl.paused && !audioEl.ended && lastTickTime !== null) {
-        const delta = Math.min((now - lastTickTime) / 1000, 2);
-        if (delta > 0) listenedSeconds += delta;
+      if (!audio.paused && !audio.ended && lastTs !== null) {
+        listenedSec += Math.min((now - lastTs) / 1000, 2);
       }
-      lastTickTime = now;
-      syncPlayButtons();
+      lastTs = now;
     });
-
-    audioEl.addEventListener("pause", () => {
-      lastTickTime = null;
-      syncPlayButtons();
-    });
-
-    audioEl.addEventListener("ended", () => {
-      if (Number.isFinite(audioEl.duration) && audioEl.duration > listenedSeconds) {
-        listenedSeconds = audioEl.duration;
+    audio.addEventListener("ended", () => {
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : listenedSec;
+      if (!doneThisRun && dur > 0 && (listenedSec / dur >= 0.8 || dur - audio.currentTime <= 1.5)) {
+        doneThisRun = true;
+        stats.totalPlays += 1;
+        stats.totalMinutes += dur / 60;
+        saveStats();
+        renderStats();
       }
-      recordCompletedTrack(audioEl);
-      listenedSeconds = 0;
-      countedThisRun = false;
-      lastTickTime = null;
-      syncPlayButtons();
+      listenedSec = 0;
+      doneThisRun = false;
+      lastTs = null;
+    });
+    audio.addEventListener("loadstart", () => {
+      listenedSec = 0;
+      doneThisRun = false;
+      lastTs = null;
     });
   }
-
-  const observer = new MutationObserver(() => {
-    attachRowPlayButtons();
-    syncPlayButtons();
-    renderSeparateStatsBanner();
-    hookAudio();
-  });
 
   window.addEventListener("DOMContentLoaded", () => {
-    attachRowPlayButtons();
-    syncPlayButtons();
-    renderSeparateStatsBanner();
-    hookAudio();
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    renderStats();
+    renderSyncButtons();
+    setupMobileTabs();
+    attachPlayButtonsOnce();
+    hookAudioOnce();
+    setInterval(() => {
+      attachPlayButtonsOnce();
+      hookAudioOnce();
+    }, 1500);
   });
 })();
