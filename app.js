@@ -1257,42 +1257,46 @@ loadSavedTracksFromDb().then((saved) => {
 });
 
 
+
 (function initMobileTabs() {
   const mobileQuery = window.matchMedia("(max-width: 768px)");
   const buttons = Array.from(document.querySelectorAll("[data-mobile-tab]"));
   if (!buttons.length) return;
 
-  const sections = Array.from(document.querySelectorAll("main > section, main > div, section, .panel, .card"));
-  sections.forEach((el) => {
-    if (el.dataset.section || el.closest(".mobile-nav") || el.closest("[class*='dock']") || el.closest("[class*='player']")) return;
-    const text = (el.textContent || "").toLowerCase();
-    if (el.querySelector('input[type="search"], input[placeholder*="Filter"], input[placeholder*="Search"]')) {
-      el.dataset.section = "search";
-    } else if (text.includes("library") || text.includes("playlists")) {
-      el.dataset.section = "library";
-    } else if (text.includes("atmosphere") || text.includes("liked")) {
-      el.dataset.section = "home";
+  const searchInput = document.querySelector('input[type="search"], input[placeholder*="Filter"], input[placeholder*="Search"]');
+  const searchContainer = searchInput ? (searchInput.closest("section, .panel, .card, .search-bar, .filter-bar, div") || searchInput) : null;
+  if (searchContainer && !searchContainer.closest(".mobile-nav")) {
+    searchContainer.setAttribute("data-mobile-group", "search");
+  }
+
+  const allBlocks = Array.from(document.querySelectorAll("aside section, aside .panel, aside .card, aside > div, main > section, main > div, .sidebar > div"));
+  allBlocks.forEach((el) => {
+    if (el.closest(".mobile-nav") || el.closest("[class*='dock']") || el.closest("[class*='player']")) return;
+    if (el.contains(searchInput) || el === searchContainer) {
+      el.setAttribute("data-mobile-group", "search");
+      return;
+    }
+    const t = (el.textContent || "").toLowerCase();
+    if (t.includes("playlists") || t.includes("add songs") || t.includes("library") && t.includes("liked")) {
+      el.setAttribute("data-mobile-group", "library");
+    } else if (t.includes("atmosphere") || t.includes("night") || t.includes("winter")) {
+      el.setAttribute("data-mobile-group", "home");
     }
   });
 
   function applyMobileView(tabName) {
-    const activeTab = tabName || "home";
+    const active = tabName || "home";
     document.body.classList.remove("mobile-view-home", "mobile-view-search", "mobile-view-library");
     if (mobileQuery.matches) {
-      document.body.classList.add("mobile-view-" + activeTab);
+      document.body.classList.add("mobile-view-" + active);
     }
-    buttons.forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.mobileTab === activeTab);
-    });
+    buttons.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.mobileTab === active));
   }
 
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab));
-  });
-
+  buttons.forEach((btn) => btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab)));
   mobileQuery.addEventListener("change", () => {
-    const current = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
-    applyMobileView(current);
+    const cur = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
+    applyMobileView(cur);
   });
 
   applyMobileView("home");
