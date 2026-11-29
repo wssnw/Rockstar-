@@ -1095,3 +1095,41 @@ body.is-playing .cover-frame {
     display: block !important;
   }
 }
+/* === STRICT MOBILE TAB ISOLATION === */
+.brand-icon-img {
+  display: block !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 6px !important;
+  object-fit: cover !important;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 132px !important;
+  }
+
+  .player {
+    bottom: 54px !important;
+  }
+
+  body.pure-mobile-active .app > aside.rail,
+  body.pure-mobile-active .app > main.main > section,
+  body.pure-mobile-active .app > main.main > div,
+  body.pure-mobile-active [data-pure-mobile] {
+    display: none !important;
+  }
+
+  body.pure-mobile-active.pure-tab-upload [data-pure-mobile="upload"] {
+    display: block !important;
+  }
+
+  body.pure-mobile-active.pure-tab-likes [data-pure-mobile="likes"] {
+    display: block !important;
+  }
+
+  body.pure-mobile-active.pure-tab-library [data-pure-mobile="library"] {
+    display: block !important;
+  }
+}
