@@ -1058,7 +1058,8 @@ body.is-playing .cover-frame {
   }
 }
 
-/* === BRAND LOGO IMAGE FIX === */
+
+/* === BRAND LOGO & MOBILE SOUNDCLOUD-STYLE TAB SEPARATION === */
 .brand-icon-img {
   display: block !important;
   width: 28px !important;
@@ -1069,12 +1070,20 @@ body.is-playing .cover-frame {
 }
 
 @media (max-width: 768px) {
-  body.mobile-view-home [data-mobile-group="library"],
-  body.mobile-view-home [data-mobile-group="search"],
-  body.mobile-view-search [data-mobile-group="home"],
-  body.mobile-view-search [data-mobile-group="library"],
-  body.mobile-view-library [data-mobile-group="home"],
-  body.mobile-view-library [data-mobile-group="search"] {
+  body {
+    padding-bottom: 132px;
+  }
+
+  .player {
+    bottom: 54px !important;
+  }
+
+  body.mobile-view-home [data-mobile-tab-view="search"],
+  body.mobile-view-home [data-mobile-tab-view="library"],
+  body.mobile-view-search [data-mobile-tab-view="home"],
+  body.mobile-view-search [data-mobile-tab-view="library"],
+  body.mobile-view-library [data-mobile-tab-view="home"],
+  body.mobile-view-library [data-mobile-tab-view="search"] {
     display: none !important;
   }
 }

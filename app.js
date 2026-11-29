@@ -1258,31 +1258,23 @@ loadSavedTracksFromDb().then((saved) => {
 
 
 
+
 (function initMobileTabs() {
   const mobileQuery = window.matchMedia("(max-width: 768px)");
   const buttons = Array.from(document.querySelectorAll("[data-mobile-tab]"));
   if (!buttons.length) return;
 
-  const searchInput = document.querySelector('input[type="search"], input[placeholder*="Filter"], input[placeholder*="Search"]');
-  const searchContainer = searchInput ? (searchInput.closest("section, .panel, .card, .search-bar, .filter-bar, div") || searchInput) : null;
-  if (searchContainer && !searchContainer.closest(".mobile-nav")) {
-    searchContainer.setAttribute("data-mobile-group", "search");
-  }
+  const homeBlocks = Array.from(document.querySelectorAll(".scene-picker, .rail-bottom-actions"));
+  const libraryBlocks = Array.from(document.querySelectorAll(".rail .nav, .playlists-box, #tab-library, #tab-liked"));
+  const searchInput = document.querySelector("#tab-library input[type='search'], #tab-library input, input[placeholder*='Filter'], input[placeholder*='Search']");
+  const searchBox = searchInput ? (searchInput.closest(".search-box, .filter-box, .header-actions, .panel-header") || searchInput) : null;
 
-  const allBlocks = Array.from(document.querySelectorAll("aside section, aside .panel, aside .card, aside > div, main > section, main > div, .sidebar > div"));
-  allBlocks.forEach((el) => {
-    if (el.closest(".mobile-nav") || el.closest("[class*='dock']") || el.closest("[class*='player']")) return;
-    if (el.contains(searchInput) || el === searchContainer) {
-      el.setAttribute("data-mobile-group", "search");
-      return;
-    }
-    const t = (el.textContent || "").toLowerCase();
-    if (t.includes("playlists") || t.includes("add songs") || t.includes("library") && t.includes("liked")) {
-      el.setAttribute("data-mobile-group", "library");
-    } else if (t.includes("atmosphere") || t.includes("night") || t.includes("winter")) {
-      el.setAttribute("data-mobile-group", "home");
-    }
-  });
+  homeBlocks.forEach((el) => el.setAttribute("data-mobile-tab-view", "home"));
+  libraryBlocks.forEach((el) => el.setAttribute("data-mobile-tab-view", "library"));
+
+  if (searchBox && !searchBox.closest(".mobile-nav")) {
+    searchBox.setAttribute("data-mobile-tab-view", "search");
+  }
 
   function applyMobileView(tabName) {
     const active = tabName || "home";
@@ -1293,10 +1285,13 @@ loadSavedTracksFromDb().then((saved) => {
     buttons.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.mobileTab === active));
   }
 
-  buttons.forEach((btn) => btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab)));
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab));
+  });
+
   mobileQuery.addEventListener("change", () => {
-    const cur = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
-    applyMobileView(cur);
+    const current = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
+    applyMobileView(current);
   });
 
   applyMobileView("home");
