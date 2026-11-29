@@ -1059,7 +1059,8 @@ body.is-playing .cover-frame {
 }
 
 
-/* === BRAND LOGO & MOBILE SOUNDCLOUD-STYLE TAB SEPARATION === */
+
+/* === STRICT MOBILE TAB ISOLATION (LIBRARY = PLAYLISTS ONLY, LIKES = LIKED ONLY, UPLOAD = ADD SONGS) === */
 .brand-icon-img {
   display: block !important;
   width: 28px !important;
@@ -1071,19 +1072,26 @@ body.is-playing .cover-frame {
 
 @media (max-width: 768px) {
   body {
-    padding-bottom: 132px;
+    padding-bottom: 132px !important;
   }
 
   .player {
     bottom: 54px !important;
   }
 
-  body.mobile-view-home [data-mobile-tab-view="search"],
-  body.mobile-view-home [data-mobile-tab-view="library"],
-  body.mobile-view-search [data-mobile-tab-view="home"],
-  body.mobile-view-search [data-mobile-tab-view="library"],
-  body.mobile-view-library [data-mobile-tab-view="home"],
-  body.mobile-view-library [data-mobile-tab-view="search"] {
+  [data-mobile-panel] {
     display: none !important;
+  }
+
+  body.mobile-tab-library [data-mobile-panel="library"] {
+    display: block !important;
+  }
+
+  body.mobile-tab-likes [data-mobile-panel="likes"] {
+    display: block !important;
+  }
+
+  body.mobile-tab-upload [data-mobile-panel="upload"] {
+    display: block !important;
   }
 }

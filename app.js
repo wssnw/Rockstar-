@@ -1259,40 +1259,88 @@ loadSavedTracksFromDb().then((saved) => {
 
 
 
+
 (function initMobileTabs() {
   const mobileQuery = window.matchMedia("(max-width: 768px)");
-  const buttons = Array.from(document.querySelectorAll("[data-mobile-tab]"));
-  if (!buttons.length) return;
+  const tabs = Array.from(document.querySelectorAll("[data-mobile-tab]"));
+  if (!tabs.length) return;
 
-  const homeBlocks = Array.from(document.querySelectorAll(".scene-picker, .rail-bottom-actions"));
-  const libraryBlocks = Array.from(document.querySelectorAll(".rail .nav, .playlists-box, #tab-library, #tab-liked"));
-  const searchInput = document.querySelector("#tab-library input[type='search'], #tab-library input, input[placeholder*='Filter'], input[placeholder*='Search']");
-  const searchBox = searchInput ? (searchInput.closest(".search-box, .filter-box, .header-actions, .panel-header") || searchInput) : null;
+  const playlistsBox = document.querySelector(".playlists-box");
+  const tabLiked = document.querySelector("#tab-liked");
+  const mainEl = document.querySelector("main.main");
 
-  homeBlocks.forEach((el) => el.setAttribute("data-mobile-tab-view", "home"));
-  libraryBlocks.forEach((el) => el.setAttribute("data-mobile-tab-view", "library"));
-
-  if (searchBox && !searchBox.closest(".mobile-nav")) {
-    searchBox.setAttribute("data-mobile-tab-view", "search");
+  // Library tab on mobile = ONLY playlists
+  if (playlistsBox) {
+    playlistsBox.setAttribute("data-mobile-panel", "library");
   }
 
-  function applyMobileView(tabName) {
-    const active = tabName || "home";
-    document.body.classList.remove("mobile-view-home", "mobile-view-search", "mobile-view-library");
+  // Likes tab on mobile = ONLY liked songs
+  if (tabLiked) {
+    tabLiked.setAttribute("data-mobile-panel", "likes");
+  }
+
+  // Upload tab on mobile = dedicated clean upload/download container
+  let uploadPanel = document.getElementById("mobileUploadPanel");
+  if (!uploadPanel && mainEl) {
+    uploadPanel = document.createElement("section");
+    uploadPanel.id = "mobileUploadPanel";
+    uploadPanel.setAttribute("data-mobile-panel", "upload");
+    uploadPanel.style.padding = "16px";
+    uploadPanel.innerHTML = 
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 18px; text-align: center;">
+        <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;">Upload Songs From Files</div>
+        <p style="opacity: 0.75; font-size: 0.9rem; margin-bottom: 14px;">Select audio files (.mp3, .m4a, .aac, .wav) from your device.</p>
+        <button type="button" id="mobileTriggerUploadBtn" style="padding: 10px 18px; border-radius: 10px; border: none; background: #1db954; color: #000; font-weight: 700; cursor: pointer;">+ Choose Audio Files</button>
+      </div>
+    ;
+    mainEl.appendChild(uploadPanel);
+  }
+
+  const triggerUploadBtn = document.getElementById("mobileTriggerUploadBtn");
+  if (triggerUploadBtn) {
+    triggerUploadBtn.addEventListener("click", () => {
+      const existingInput = document.querySelector('input[type="file"][accept*="audio"], input[type="file"]');
+      if (existingInput) {
+        existingInput.click();
+      } else {
+        const picker = document.createElement("input");
+        picker.type = "file";
+        picker.accept = "audio/*,.m4a,.aac,.mp3,.wav,.flac,.ogg";
+        picker.multiple = true;
+        picker.addEventListener("change", () => {
+          if (!picker.files || !picker.files.length) return;
+          document.dispatchEvent(new CustomEvent("pulse:files-selected", { detail: { files: Array.from(picker.files) } }));
+        });
+        picker.click();
+      }
+    });
+  }
+
+  function setActiveMobileTab(tabName) {
+    const active = tabName || "library";
+    document.body.classList.remove("mobile-tab-library", "mobile-tab-likes", "mobile-tab-upload");
     if (mobileQuery.matches) {
-      document.body.classList.add("mobile-view-" + active);
+      document.body.classList.add("mobile-tab-" + active);
+      if (active === "likes" && tabLiked) {
+        tabLiked.classList.add("active");
+      }
+    } else {
+      document.body.classList.remove("mobile-tab-library", "mobile-tab-likes", "mobile-tab-upload");
     }
-    buttons.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.mobileTab === active));
+
+    tabs.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.mobileTab === active);
+    });
   }
 
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => applyMobileView(btn.dataset.mobileTab));
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => setActiveMobileTab(btn.dataset.mobileTab));
   });
 
   mobileQuery.addEventListener("change", () => {
-    const current = buttons.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
-    applyMobileView(current);
+    const current = tabs.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "library";
+    setActiveMobileTab(current);
   });
 
-  applyMobileView("home");
+  setActiveMobileTab("library");
 })();
