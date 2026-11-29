@@ -1,9 +1,0 @@
-﻿{
-  "name": "Rockstar",
-  "short_name": "Rockstar",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#090a0f",
-  "theme_color": "#090a0f",
-  "icons": []
-}
