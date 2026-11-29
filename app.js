@@ -1261,6 +1261,7 @@ loadSavedTracksFromDb().then((saved) => {
 
 
 
+
 (function initMobileTabs() {
   const mobileQuery = window.matchMedia("(max-width: 768px)");
   const tabs = Array.from(document.querySelectorAll("[data-mobile-tab]"));
