@@ -881,34 +881,60 @@ function renderWaveformOnCanvas(canvasEl, thumbEl, w, h, progress, playing, nowS
   ctx.restore();
 }
 
-function drawBeatTimeline(nowSec) {
-  requestAnimationFrame(drawBeatTimeline);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = beatCanvas.width / dpr;
-  const h = beatCanvas.height / dpr;
-  const playing = !audio.paused && audio.duration > 0;
-  let rawEnergy = 0;
+let beatRafId = null;
+let lastBeatDraw = 0;
 
-  if (playing && analyser && freqData) {
-    analyser.getByteFrequencyData(freqData);
-    let sum = 0;
-    const lowBins = Math.min(16, freqData.length);
-    for (let i = 0; i < lowBins; i++) sum += freqData[i];
-    rawEnergy = Math.min(1, (sum / (lowBins * 255)) * 1.65);
-  } else if (playing) {
-    rawEnergy = 0.25 + 0.2 * Math.sin(nowSec * 0.008);
+function drawBeatTimeline(nowSec) {
+  beatRafId = null;
+  try {
+    const playing = !audio.paused && audio.duration > 0;
+    const sheetOpen = Boolean(sheetBeatCanvas && nowSheet && nowSheet.classList.contains("open"));
+    const minInterval = playing || sheetOpen ? 33 : 250;
+
+    if (typeof nowSec === "number" && nowSec - lastBeatDraw < minInterval) {
+      beatRafId = requestAnimationFrame(drawBeatTimeline);
+      return;
+    }
+    lastBeatDraw = typeof nowSec === "number" ? nowSec : performance.now();
+
+    let rawEnergy = 0;
+    if (playing && analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+      let sum = 0;
+      const lowBins = Math.min(16, freqData.length);
+      for (let i = 0; i < lowBins; i++) sum += freqData[i];
+      rawEnergy = Math.min(1, (sum / (lowBins * 255)) * 1.65);
+    } else if (playing) {
+      rawEnergy = 0.25 + 0.2 * Math.sin(lastBeatDraw * 0.008);
+    }
+
+    smoothEnergy += (rawEnergy - smoothEnergy) * (rawEnergy > smoothEnergy ? 0.35 : 0.12);
+    document.documentElement.style.setProperty("--beat-scale", String(1 + smoothEnergy * 0.45));
+
+    const progress = audio.duration ? Math.max(0, Math.min(1, audio.currentTime / audio.duration)) : 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (beatCanvas && beatCanvas.width > 0 && beatCanvas.height > 0 && beatCanvas.offsetParent !== null) {
+      renderWaveformOnCanvas(beatCanvas, beatThumb, beatCanvas.width / dpr, beatCanvas.height / dpr, progress, playing, lastBeatDraw);
+    } else if (beatThumb) {
+      beatThumb.style.left = `${progress * 100}%`;
+    }
+
+    if (sheetOpen && sheetBeatCanvas && sheetBeatCanvas.width > 0 && sheetBeatCanvas.height > 0) {
+      renderWaveformOnCanvas(sheetBeatCanvas, sheetThumb, sheetBeatCanvas.width / dpr, sheetBeatCanvas.height / dpr, progress, playing, lastBeatDraw);
+    }
+  } catch (err) {
+    console.warn("Beat draw skipped:", err);
   }
 
-  smoothEnergy += (rawEnergy - smoothEnergy) * (rawEnergy > smoothEnergy ? 0.35 : 0.12);
-  document.documentElement.style.setProperty("--beat-scale", String(1 + smoothEnergy * 0.45));
-
-  const progress = audio.duration ? Math.max(0, Math.min(1, audio.currentTime / audio.duration)) : 0;
-  renderWaveformOnCanvas(beatCanvas, beatThumb, w, h, progress, playing, nowSec);
-  if (sheetBeatCanvas && nowSheet && nowSheet.classList.contains("open")) {
-    renderWaveformOnCanvas(sheetBeatCanvas, sheetThumb, sheetBeatCanvas.width / dpr, sheetBeatCanvas.height / dpr, progress, playing, nowSec);
+  if (!beatRafId) {
+    beatRafId = requestAnimationFrame(drawBeatTimeline);
   }
 }
-requestAnimationFrame(drawBeatTimeline);
+
+if (!beatRafId) {
+  beatRafId = requestAnimationFrame(drawBeatTimeline);
+}
 
 function buildRow(item, index, isPlayingRow) {
   const disp = displayTitle(item);
