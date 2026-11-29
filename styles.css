@@ -1057,3 +1057,12 @@ body.is-playing .cover-frame {
     display: none !important;
   }
 }
+/* === BRAND LOGO IMAGE === */
+.brand-icon-img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
