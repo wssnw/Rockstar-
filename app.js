@@ -1495,6 +1495,10 @@ loadSavedTracksFromDb().then((saved) => {
 
 
 (function initMobileTabs() {
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", initMobileTabs, { once: true });
+return;
+}
   try {
     const mobileQuery = window.matchMedia("(max-width: 768px)");
     const mobileNav = document.querySelector(".mobile-nav");
