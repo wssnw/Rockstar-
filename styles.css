@@ -1201,3 +1201,26 @@ body.is-playing .cover-frame {
     pointer-events: auto !important;
   }
 }
+/* Mobile tap & z-index fix */
+@media (max-width: 768px) {
+html, body {
+touch-action: manipulation;
+}
+.mobile-nav {
+position: fixed;
+left: 0;
+right: 0;
+bottom: 0;
+z-index: 9999;
+pointer-events: auto;
+}
+.mobile-nav * {
+pointer-events: auto;
+}
+.mobile-nav-btn {
+cursor: pointer;
+touch-action: manipulation;
+position: relative;
+z-index: 10000;
+}
+}
