@@ -1107,3 +1107,74 @@ body.is-playing .cover-frame {
   .m-upload-card .m-primary { margin: 0; }
   .m-upload-count { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 16px; }
 }
+
+/* === SPOTIFY-INSPIRED MOBILE PILL NAV & STRICT SINGLE-VIEW TABS === */
+.brand-icon-img {
+  display: block !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 6px !important;
+  object-fit: cover !important;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 148px !important;
+  }
+
+  .player {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 78px !important;
+    border-radius: 999px !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .mobile-nav {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    border-radius: 999px !important;
+    padding: 6px 10px !important;
+    background: rgba(24, 24, 27, 0.86) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    z-index: 90 !important;
+  }
+
+  .mobile-nav [data-mobile-tab].is-active,
+  .mobile-nav [data-mobile-tab][aria-current="page"] {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+  }
+
+  body.spot-mobile .app > aside.rail,
+  body.spot-mobile .app > main.main > section,
+  body.spot-mobile .app > main.main > div,
+  body.spot-mobile [data-spot-view] {
+    display: none !important;
+  }
+
+  body.spot-mobile.spot-tab-home [data-spot-view="home"] {
+    display: block !important;
+  }
+
+  body.spot-mobile.spot-tab-search [data-spot-view="search"] {
+    display: block !important;
+  }
+
+  body.spot-mobile.spot-tab-library [data-spot-view="library"] {
+    display: block !important;
+  }
+
+  body.spot-mobile.spot-tab-upload [data-spot-view="upload"] {
+    display: block !important;
+  }
+}

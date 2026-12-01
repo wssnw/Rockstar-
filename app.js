@@ -1491,3 +1491,247 @@ loadSavedTracksFromDb().then((saved) => {
   window.refreshMobile = refresh;
   setTab("library");
 })();
+
+(function initMobileTabs() {
+  const mobileQuery = window.matchMedia("(max-width: 768px)");
+  const mobileNav = document.querySelector(".mobile-nav");
+  const mainEl = document.querySelector("main.main");
+  if (!mobileNav || !mainEl) return;
+
+  // Ensure Home, Search, Library, and + Upload buttons exist in .mobile-nav
+  let tabs = Array.from(mobileNav.querySelectorAll("[data-mobile-tab]"));
+  if (!tabs.length) {
+    mobileNav.innerHTML = 
+      <button type="button" data-mobile-tab="home" aria-label="Home">Home</button>
+      <button type="button" data-mobile-tab="search" aria-label="Search">Search</button>
+      <button type="button" data-mobile-tab="library" aria-label="Library">Library</button>
+      <button type="button" data-mobile-tab="upload" aria-label="Upload">+</button>
+    ;
+    tabs = Array.from(mobileNav.querySelectorAll("[data-mobile-tab]"));
+  } else {
+    const hasUpload = tabs.some((b) => b.dataset.mobileTab === "upload");
+    if (!hasUpload) {
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.setAttribute("data-mobile-tab", "upload");
+      plusBtn.setAttribute("aria-label", "Upload");
+      plusBtn.textContent = "+";
+      mobileNav.appendChild(plusBtn);
+      tabs = Array.from(mobileNav.querySelectorAll("[data-mobile-tab]"));
+    }
+  }
+
+  // HOME view: Atmosphere + quick overview only
+  let homeView = document.getElementById("spotMobileHome");
+  if (!homeView) {
+    homeView = document.createElement("div");
+    homeView.id = "spotMobileHome";
+    homeView.setAttribute("data-spot-view", "home");
+    homeView.style.padding = "14px";
+    mainEl.appendChild(homeView);
+  }
+
+  function syncHomeView() {
+    const scenePicker = document.querySelector(".scene-picker");
+    homeView.innerHTML = "";
+    const title = document.createElement("div");
+    title.textContent = "Home";
+    title.style.fontWeight = "800";
+    title.style.fontSize = "1.2rem";
+    title.style.marginBottom = "12px";
+    homeView.appendChild(title);
+
+    if (scenePicker) {
+      const clone = scenePicker.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      clone.querySelectorAll("button").forEach((origBtn, idx) => {
+        const clonedBtn = clone.querySelectorAll("button")[idx];
+        if (clonedBtn) {
+          clonedBtn.addEventListener("click", () => origBtn.click());
+        }
+      });
+      homeView.appendChild(clone);
+    }
+  }
+
+  // SEARCH view: Search bar filtering your songs only
+  let searchView = document.getElementById("spotMobileSearch");
+  if (!searchView) {
+    searchView = document.createElement("div");
+    searchView.id = "spotMobileSearch";
+    searchView.setAttribute("data-spot-view", "search");
+    searchView.style.padding = "14px";
+    searchView.innerHTML = 
+      <div style="font-weight:800;font-size:1.2rem;margin-bottom:10px;">Search Songs</div>
+      <input id="spotSongSearchInput" type="search" placeholder="Search your songs..." style="width:100%;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;margin-bottom:12px;outline:none;" />
+      <div id="spotSongSearchResults"></div>
+    ;
+    mainEl.appendChild(searchView);
+  }
+
+  function syncSearchResults() {
+    const input = document.getElementById("spotSongSearchInput");
+    const results = document.getElementById("spotSongSearchResults");
+    const libList = document.querySelector("#libraryList");
+    if (!input || !results || !libList) return;
+
+    const q = input.value.trim().toLowerCase();
+    results.innerHTML = "";
+    const rows = Array.from(libList.children);
+    const matches = rows.filter((r) => !q || (r.textContent || "").toLowerCase().includes(q));
+
+    if (!matches.length) {
+      results.innerHTML = <div style="opacity:0.65;padding:12px 4px;">No matching songs</div>;
+      return;
+    }
+
+    matches.forEach((origRow) => {
+      const clone = origRow.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      clone.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        origRow.click();
+      });
+      results.appendChild(clone);
+    });
+  }
+
+  const searchInputEl = document.getElementById("spotSongSearchInput");
+  if (searchInputEl && !searchInputEl.dataset.bound) {
+    searchInputEl.dataset.bound = "1";
+    searchInputEl.addEventListener("input", syncSearchResults);
+  }
+
+  // LIBRARY view: Liked songs + Playlists only
+  let libraryView = document.getElementById("spotMobileLibrary");
+  if (!libraryView) {
+    libraryView = document.createElement("div");
+    libraryView.id = "spotMobileLibrary";
+    libraryView.setAttribute("data-spot-view", "library");
+    libraryView.style.padding = "14px";
+    mainEl.appendChild(libraryView);
+  }
+
+  function syncLibraryView() {
+    libraryView.innerHTML = "";
+
+    const heading = document.createElement("div");
+    heading.textContent = "Your Library";
+    heading.style.fontWeight = "800";
+    heading.style.fontSize = "1.2rem";
+    heading.style.marginBottom = "12px";
+    libraryView.appendChild(heading);
+
+    const likedSource = document.querySelector("#likedList") || document.querySelector("#tab-liked");
+    if (likedSource) {
+      const likedSec = document.createElement("div");
+      likedSec.style.marginBottom = "18px";
+      const lTitle = document.createElement("div");
+      lTitle.textContent = "Liked Songs";
+      lTitle.style.fontWeight = "700";
+      lTitle.style.marginBottom = "8px";
+      likedSec.appendChild(lTitle);
+
+      const lClone = likedSource.cloneNode(true);
+      lClone.removeAttribute("id");
+      lClone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      likedSec.appendChild(lClone);
+      libraryView.appendChild(likedSec);
+    }
+
+    const playlistsSource = document.querySelector(".playlists-box") || document.querySelector("#playlistList");
+    if (playlistsSource) {
+      const pSec = document.createElement("div");
+      const pTitle = document.createElement("div");
+      pTitle.textContent = "Playlists";
+      pTitle.style.fontWeight = "700";
+      pTitle.style.marginBottom = "8px";
+      pSec.appendChild(pTitle);
+
+      const pClone = playlistsSource.cloneNode(true);
+      pClone.removeAttribute("id");
+      pClone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      pSec.appendChild(pClone);
+      libraryView.appendChild(pSec);
+    }
+  }
+
+  // UPLOAD view: Upload songs from phone files
+  let uploadView = document.getElementById("spotMobileUpload");
+  if (!uploadView) {
+    uploadView = document.createElement("div");
+    uploadView.id = "spotMobileUpload";
+    uploadView.setAttribute("data-spot-view", "upload");
+    uploadView.style.padding = "18px 14px";
+    uploadView.innerHTML = 
+      <div style="border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:22px;text-align:center;background:rgba(255,255,255,0.04);">
+        <div style="font-weight:800;font-size:1.1rem;margin-bottom:8px;">Upload Songs From Phone</div>
+        <div style="opacity:0.72;font-size:0.88rem;margin-bottom:14px;">Pick audio files from your device storage.</div>
+        <button type="button" id="spotPickFilesBtn" style="padding:11px 20px;border-radius:999px;border:none;background:#1ed760;color:#000;font-weight:800;cursor:pointer;">+ Choose Audio Files</button>
+      </div>
+    ;
+    mainEl.appendChild(uploadView);
+  }
+
+  function triggerPhoneFilePicker() {
+    const existingInput = document.querySelector('input[type="file"]');
+    if (existingInput) {
+      existingInput.click();
+      return;
+    }
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "audio/*,.m4a,.aac,.mp3,.wav,.flac,.ogg";
+    picker.multiple = true;
+    picker.addEventListener("change", () => {
+      if (!picker.files || !picker.files.length) return;
+      document.dispatchEvent(new CustomEvent("pulse:files-selected", { detail: { files: Array.from(picker.files) } }));
+    });
+    picker.click();
+  }
+
+  const pickBtn = document.getElementById("spotPickFilesBtn");
+  if (pickBtn && !pickBtn.dataset.bound) {
+    pickBtn.dataset.bound = "1";
+    pickBtn.addEventListener("click", triggerPhoneFilePicker);
+  }
+
+  function setMobileTab(tabName) {
+    const allowed = ["home", "search", "library", "upload"];
+    const active = allowed.includes(tabName) ? tabName : "home";
+    document.body.classList.remove("spot-tab-home", "spot-tab-search", "spot-tab-library", "spot-tab-upload");
+
+    if (mobileQuery.matches) {
+      document.body.classList.add("spot-mobile", "spot-tab-" + active);
+      if (active === "home") syncHomeView();
+      if (active === "search") syncSearchResults();
+      if (active === "library") syncLibraryView();
+    } else {
+      document.body.classList.remove("spot-mobile");
+    }
+
+    tabs.forEach((btn) => {
+      const isAct = btn.dataset.mobileTab === active;
+      btn.classList.toggle("is-active", isAct);
+      if (isAct) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+  }
+
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const t = btn.dataset.mobileTab;
+      setMobileTab(t);
+      if (t === "upload") triggerPhoneFilePicker();
+    });
+  });
+
+  mobileQuery.addEventListener("change", () => {
+    const cur = tabs.find((b) => b.classList.contains("is-active"))?.dataset.mobileTab || "home";
+    setMobileTab(cur);
+  });
+
+  setMobileTab("home");
+})();
