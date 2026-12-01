@@ -1560,32 +1560,266 @@ return;
       if (btn) btn.addEventListener("click", triggerAudioPicker);
     }
 
-    function renderLikesOnly() {
-      likesView.innerHTML = '<div style="font-weight:800;font-size:1.2rem;margin-bottom:12px;">Likes</div>';
-      const likedSrc = document.querySelector("#likedList") || document.querySelector("#tab-liked");
-      if (likedSrc) {
-        const clone = likedSrc.cloneNode(true);
-        stripIds(clone);
-        likesView.appendChild(clone);
-      } else {
-        likesView.innerHTML += '<div style="opacity:0.7;">No liked songs yet.</div>';
-      }
+    function bindMirrorActions(container, sourceSelector) {
+  const srcRoot = document.querySelector(sourceSelector);
+  if (!srcRoot || !container) return;
+
+  const srcItems = Array.from(srcRoot.children || []);
+  const viewItems = Array.from(container.querySelectorAll(".m-mirror-item"));
+
+  viewItems.forEach((item, idx) => {
+    const srcItem = srcItems[idx];
+    if (!srcItem) return;
+
+    const likeBtn = item.querySelector("button, [class*='heart'], [class*='like'], [aria-label*='Like' i]");
+    if (likeBtn) {
+      likeBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const srcLike = srcItem.querySelector("button, [class*='heart'], [class*='like'], [aria-label*='Like' i]");
+        if (srcLike) {
+          srcLike.click();
+          setTimeout(() => {
+            if (typeof renderLikesOnly === "function" && likesView && likesView.classList.contains("is-active")) renderLikesOnly();
+            if (typeof renderLibraryOnly === "function" && libraryView && libraryView.classList.contains("is-active")) renderLibraryOnly();
+          }, 30);
+        }
+      });
     }
 
-    function renderLibraryOnly() {
-      libraryView.innerHTML = '<div style="font-weight:800;font-size:1.2rem;margin-bottom:12px;">Library</div>';
-      const playlistsSrc = document.querySelector(".playlists-box") || document.querySelector("#playlistList");
-      if (playlistsSrc) {
-        const clone = playlistsSrc.cloneNode(true);
-        stripIds(clone);
-        clone.querySelectorAll("input, [id*='addSong'], [class*='add-song']").forEach((el) => el.remove());
-        libraryView.appendChild(clone);
-      } else {
-        libraryView.innerHTML += '<div style="opacity:0.7;">No playlists yet.</div>';
-      }
+    item.addEventListener("click", () => {
+      const playTarget = srcItem.querySelector("button:not([class*='heart']):not([class*='like']), .track-title, .song-title, a") || srcItem;
+      playTarget.click();
+    });
+  });
+}
+
+function buildFilterableList(sourceEl, filterQuery, emptyText) {
+  const wrap = document.createElement("div");
+  wrap.className = "m-mirror-list";
+  const q = (filterQuery || "").trim().toLowerCase();
+  if (!sourceEl) {
+    wrap.innerHTML = `<div style="opacity:0.7;padding:8px 0;">${emptyText}</div>`;
+    return wrap;
+  }
+
+  const rawChildren = Array.from(sourceEl.children || []);
+  const rows = rawChildren.filter((el) => !el.classList.contains("empty-msg"));
+
+  if (!rows.length) {
+    wrap.innerHTML = `<div style="opacity:0.7;padding:8px 0;">${emptyText}</div>`;
+    return wrap;
+  }
+
+  let matchedCount = 0;
+  rows.forEach((row, idx) => {
+    const text = (row.textContent || "").trim();
+    if (q && !text.toLowerCase().includes(q)) return;
+    matchedCount++;
+
+    const card = document.createElement("div");
+    card.className = "m-mirror-item";
+    card.dataset.srcIndex = String(rawChildren.indexOf(row));
+    card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:10px;background:rgba(255,255,255,0.06);cursor:pointer;";
+
+    const label = document.createElement("div");
+    label.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.95rem;";
+    const titleEl = row.querySelector(".track-title, .song-title, .title, strong, b, span");
+    label.textContent = (titleEl ? titleEl.textContent : text).trim() || `Track ${idx + 1}`;
+    card.appendChild(label);
+
+    const srcLike = row.querySelector("button[class*='heart'], button[class*='like'], button[aria-label*='Like' i]");
+    if (srcLike) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = srcLike.textContent.trim() || "♥";
+      btn.style.cssText = "background:none;border:none;color:inherit;font-size:1.1rem;padding:4px 8px;cursor:pointer;";
+      card.appendChild(btn);
     }
 
-    function ensureLyricsCard() {
+    wrap.appendChild(card);
+  });
+
+  if (!matchedCount) {
+    wrap.innerHTML = '<div style="opacity:0.7;padding:8px 0;">No matching songs.</div>';
+  }
+  return wrap;
+}
+
+function renderLikesOnly() {
+  const prevSearch = likesView.querySelector(".m-search-input");
+  const queryVal = prevSearch ? prevSearch.value : "";
+
+  likesView.innerHTML =
+    '<div style="font-weight:800;font-size:1.2rem;margin-bottom:10px;">Likes</div>' +
+    '<input type="search" class="m-search-input" placeholder="Search liked songs..." value="' + queryVal.replace(/"/g, "&quot;") + '" style="width:100%;padding:10px 12px;margin-bottom:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;font-size:0.95rem;" />';
+
+  const searchInput = likesView.querySelector(".m-search-input");
+  const listHost = document.createElement("div");
+  likesView.appendChild(listHost);
+
+  const redraw = () => {
+    const likedSrc = document.querySelector("#likedList");
+    listHost.innerHTML = "";
+    const list = buildFilterableList(likedSrc, searchInput.value, "No liked songs yet.");
+    listHost.appendChild(list);
+
+    if (likedSrc) {
+      const allSrc = Array.from(likedSrc.children || []);
+      Array.from(list.querySelectorAll(".m-mirror-item")).forEach((item) => {
+        const sIdx = Number(item.dataset.srcIndex);
+        const srcItem = allSrc[sIdx];
+        if (!srcItem) return;
+        const likeBtn = item.querySelector("button");
+        if (likeBtn) {
+          likeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const srcLike = srcItem.querySelector("button[class*='heart'], button[class*='like'], button[aria-label*='Like' i], button");
+            if (srcLike) {
+              srcLike.click();
+              setTimeout(redraw, 30);
+            }
+          });
+        }
+        item.addEventListener("click", () => {
+          const playTarget = srcItem.querySelector("button:not([class*='heart']):not([class*='like']), .track-title, .song-title, a") || srcItem;
+          playTarget.click();
+        });
+      });
+    }
+  };
+
+  searchInput.addEventListener("input", redraw);
+  redraw();
+}
+
+function renderLibraryOnly() {
+  const prevSearch = libraryView.querySelector(".m-search-input");
+  const queryVal = prevSearch ? prevSearch.value : "";
+
+  libraryView.innerHTML =
+    '<div style="font-weight:800;font-size:1.2rem;margin-bottom:10px;">Library</div>' +
+    '<input type="search" class="m-search-input" placeholder="Search songs, likes, playlists..." value="' + queryVal.replace(/"/g, "&quot;") + '" style="width:100%;padding:10px 12px;margin-bottom:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;font-size:0.95rem;" />';
+
+  const searchInput = libraryView.querySelector(".m-search-input");
+  const bodyHost = document.createElement("div");
+  libraryView.appendChild(bodyHost);
+
+  const redraw = () => {
+    const q = searchInput.value.trim().toLowerCase();
+    bodyHost.innerHTML = "";
+
+    // 1. Playlists section
+    const plHeader = document.createElement("div");
+    plHeader.style.cssText = "font-weight:700;font-size:1rem;margin:6px 0 8px;";
+    plHeader.textContent = "Playlists";
+    bodyHost.appendChild(plHeader);
+
+    const playlistsSrc = document.querySelector("#playlistList") || document.querySelector(".playlists-box");
+    if (playlistsSrc) {
+      const plWrap = document.createElement("div");
+      plWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;";
+      const plItems = Array.from(playlistsSrc.children || []);
+      let shownPl = 0;
+      plItems.forEach((pEl) => {
+        const name = (pEl.textContent || "").trim();
+        if (!name) return;
+        if (q && !name.toLowerCase().includes(q)) return;
+        shownPl++;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.textContent = name;
+        chip.style.cssText = "padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:0.88rem;cursor:pointer;";
+        chip.addEventListener("click", () => {
+          const target = pEl.querySelector("button, a") || pEl;
+          target.click();
+          setTimeout(redraw, 30);
+        });
+        plWrap.appendChild(chip);
+      });
+      if (!shownPl) {
+        plWrap.innerHTML = '<div style="opacity:0.7;font-size:0.9rem;">No playlists yet.</div>';
+      }
+      bodyHost.appendChild(plWrap);
+    }
+
+    // 2. Liked Songs section
+    const likedHeader = document.createElement("div");
+    likedHeader.style.cssText = "font-weight:700;font-size:1rem;margin:8px 0 8px;";
+    likedHeader.textContent = "Liked Songs";
+    bodyHost.appendChild(likedHeader);
+
+    const likedSrc = document.querySelector("#likedList");
+    const likedList = buildFilterableList(likedSrc, q, "No liked songs yet.");
+    likedList.style.marginBottom = "16px";
+    bodyHost.appendChild(likedList);
+
+    if (likedSrc) {
+      const allLiked = Array.from(likedSrc.children || []);
+      Array.from(likedList.querySelectorAll(".m-mirror-item")).forEach((item) => {
+        const sIdx = Number(item.dataset.srcIndex);
+        const srcItem = allLiked[sIdx];
+        if (!srcItem) return;
+        const likeBtn = item.querySelector("button");
+        if (likeBtn) {
+          likeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const srcLike = srcItem.querySelector("button[class*='heart'], button[class*='like'], button[aria-label*='Like' i], button");
+            if (srcLike) {
+              srcLike.click();
+              setTimeout(redraw, 30);
+            }
+          });
+        }
+        item.addEventListener("click", () => {
+          const playTarget = srcItem.querySelector("button:not([class*='heart']):not([class*='like']), .track-title, .song-title, a") || srcItem;
+          playTarget.click();
+        });
+      });
+    }
+
+    // 3. All Library Songs section
+    const libHeader = document.createElement("div");
+    libHeader.style.cssText = "font-weight:700;font-size:1rem;margin:8px 0 8px;";
+    libHeader.textContent = "All Songs";
+    bodyHost.appendChild(libHeader);
+
+    const libSrc = document.querySelector("#libraryList");
+    const libList = buildFilterableList(libSrc, q, "No songs in library yet.");
+    bodyHost.appendChild(libList);
+
+    if (libSrc) {
+      const allLib = Array.from(libSrc.children || []);
+      Array.from(libList.querySelectorAll(".m-mirror-item")).forEach((item) => {
+        const sIdx = Number(item.dataset.srcIndex);
+        const srcItem = allLib[sIdx];
+        if (!srcItem) return;
+        const likeBtn = item.querySelector("button");
+        if (likeBtn) {
+          likeBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const srcLike = srcItem.querySelector("button[class*='heart'], button[class*='like'], button[aria-label*='Like' i], button");
+            if (srcLike) {
+              srcLike.click();
+              setTimeout(redraw, 30);
+            }
+          });
+        }
+        item.addEventListener("click", () => {
+          const playTarget = srcItem.querySelector("button:not([class*='heart']):not([class*='like']), .track-title, .song-title, a") || srcItem;
+          playTarget.click();
+        });
+      });
+    }
+  };
+
+  searchInput.addEventListener("input", redraw);
+  redraw();
+}
+function ensureLyricsCard() {
       const host = document.querySelector("#nowSheet") || document.querySelector(".now-sheet") || mainEl;
       let card = document.getElementById("songLyricsCard");
       if (!card) {
