@@ -1108,7 +1108,9 @@ body.is-playing .cover-frame {
   .m-upload-count { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 16px; }
 }
 
-/* === SPOTIFY-INSPIRED MOBILE PILL NAV & STRICT SINGLE-VIEW TABS === */
+
+
+/* === CLICKABLE MOBILE NAV, NOW-PLAYING + LYRICS CARD & STRICT TABS === */
 .brand-icon-img {
   display: block !important;
   width: 28px !important;
@@ -1118,18 +1120,51 @@ body.is-playing .cover-frame {
   flex-shrink: 0;
 }
 
+.song-lyrics-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.song-lyrics-heading {
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+}
+
+.song-lyrics-body {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: rgba(255, 255, 255, 0.88);
+}
+
 @media (max-width: 768px) {
   body {
     padding-bottom: 148px !important;
   }
 
+  .ambient-stage,
+  .now-sheet[aria-hidden="true"] {
+    pointer-events: none !important;
+  }
+
+  .now-sheet {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .player {
     left: 10px !important;
     right: 10px !important;
-    bottom: 78px !important;
-    border-radius: 999px !important;
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    bottom: 74px !important;
+    z-index: 80 !important;
+    pointer-events: auto !important;
   }
 
   .mobile-nav {
@@ -1137,22 +1172,19 @@ body.is-playing .cover-frame {
     left: 10px !important;
     right: 10px !important;
     bottom: 10px !important;
-    border-radius: 999px !important;
-    padding: 6px 10px !important;
-    background: rgba(24, 24, 27, 0.86) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    z-index: 100 !important;
+    pointer-events: auto !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-around !important;
-    z-index: 90 !important;
   }
 
-  .mobile-nav [data-mobile-tab].is-active,
-  .mobile-nav [data-mobile-tab][aria-current="page"] {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
+  .mobile-nav button,
+  .mobile-nav [data-mobile-tab] {
+    pointer-events: auto !important;
+    cursor: pointer !important;
+    position: relative;
+    z-index: 101;
   }
 
   body.spot-mobile .app > aside.rail,
@@ -1162,19 +1194,10 @@ body.is-playing .cover-frame {
     display: none !important;
   }
 
-  body.spot-mobile.spot-tab-home [data-spot-view="home"] {
-    display: block !important;
-  }
-
-  body.spot-mobile.spot-tab-search [data-spot-view="search"] {
-    display: block !important;
-  }
-
+  body.spot-mobile.spot-tab-upload [data-spot-view="upload"],
+  body.spot-mobile.spot-tab-likes [data-spot-view="likes"],
   body.spot-mobile.spot-tab-library [data-spot-view="library"] {
     display: block !important;
-  }
-
-  body.spot-mobile.spot-tab-upload [data-spot-view="upload"] {
-    display: block !important;
+    pointer-events: auto !important;
   }
 }
